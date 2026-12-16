@@ -82,11 +82,16 @@ StartupNotify=true
 StartupWMClass=thunderbird"
 
 _create_thunderbird_appimage() {
-	# Detect the channel
-	if [ "$CHANNEL" != stable ]; then
-		DOWNLOAD_URL="https://download.mozilla.org/?product=$APP-$CHANNEL-latest&os=linux64"
-	else
+	# Detect the channel and determine the remoting / WMClass name
+	if [ "$CHANNEL" = "stable" ]; then
 		DOWNLOAD_URL="https://download.mozilla.org/?product=$APP-latest&os=linux64"
+		WM_CLASS="thunderbird"
+	elif [ "$CHANNEL" = "nightly" ]; then
+		DOWNLOAD_URL="https://download.mozilla.org/?product=$APP-$CHANNEL-latest&os=linux64"
+		WM_CLASS="thunderbird-daily"
+	else
+		DOWNLOAD_URL="https://download.mozilla.org/?product=$APP-$CHANNEL-latest&os=linux64"
+		WM_CLASS="thunderbird-$CHANNEL"
 	fi
 
 	# Download with wget or wget2
@@ -118,9 +123,7 @@ _create_thunderbird_appimage() {
 	if [ "$CHANNEL" != stable ]; then
 		sed -i "s/Name=Thunderbird/Name=Thunderbird ${CHANNEL^}/g" thunderbird.desktop
 	fi
-	if [ "$CHANNEL" = nightly ]; then
-		sed -i "s/StartupWMClass=thunderbird/StartupWMClass=thunderbird-daily/g" thunderbird.desktop
-	fi
+	sed -i "s/^StartupWMClass=.*/StartupWMClass=$WM_CLASS/g" thunderbird.desktop
 
 	# Add the icon
 	cp ./chrome/icons/default/default128.png thunderbird.png
@@ -130,14 +133,15 @@ _create_thunderbird_appimage() {
 	# Check the version
 	VERSION=$(cat ./"$APP".AppDir/application.ini | grep "^Version=" | head -1 | cut -c 9-)
 
-	# Create te AppRun
-	cat <<-'HEREDOC' >> ./"$APP".AppDir/AppRun
+	# Create the AppRun (enforce MOZ_APP_REMOTINGNAME to match StartupWMClass on X11 & Wayland)
+	cat <<-HEREDOC > ./"$APP".AppDir/AppRun
 	#!/bin/sh
-	HERE="$(dirname "$(readlink -f "${0}")")"
-	export PATH="${HERE}:${PATH}"
+	HERE="\$(dirname "\$(readlink -f "\${0}")")"
+	export PATH="\${HERE}:\${PATH}"
 	export MOZ_LEGACY_PROFILES=1
-	export MOZ_APP_LAUNCHER="${APPIMAGE}"
-	"${HERE}"/thunderbird-bin "$@"
+	export MOZ_APP_LAUNCHER="\${APPIMAGE}"
+	export MOZ_APP_REMOTINGNAME="$WM_CLASS"
+	"\${HERE}"/thunderbird-bin "\$@"
 	HEREDOC
 	chmod a+x ./"$APP".AppDir/AppRun
 
