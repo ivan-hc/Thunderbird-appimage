@@ -78,7 +78,8 @@ Type=Application
 Icon=thunderbird
 Categories=Network;Email;
 MimeType=message/rfc822;x-scheme-handler/mailto;application/x-xpinstall;
-StartupNotify=true"
+StartupNotify=true
+StartupWMClass=thunderbird"
 
 _create_thunderbird_appimage() {
 	# Detect the channel
@@ -116,6 +117,9 @@ _create_thunderbird_appimage() {
 	echo "$LAUNCHER" > thunderbird.desktop
 	if [ "$CHANNEL" != stable ]; then
 		sed -i "s/Name=Thunderbird/Name=Thunderbird ${CHANNEL^}/g" thunderbird.desktop
+	fi
+	if [ "$CHANNEL" = nightly ]; then
+		sed -i "s/StartupWMClass=thunderbird/StartupWMClass=thunderbird-daily/g" thunderbird.desktop
 	fi
 
 	# Add the icon
